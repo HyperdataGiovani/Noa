@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import axios from 'axios';
 import type { Todo } from './types/todo';
+import './App.css';
 
 function App() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [deleteId, setDeleteId] = useState<number | null>(null);
 
-  const API_URL = 'http://127.0.0.1:8000/api/todo';
+  const API_URL = 'http://127.0.0.1:8000/api/todo'; 
 
   useEffect(() => {
     fetchTodos();
@@ -34,7 +38,6 @@ function App() {
         title: title,
         description: '-'
       });
-
       setTodos([response.data, ...todos]);
       setTitle('');
     } catch (error) {
@@ -47,7 +50,6 @@ function App() {
       const response = await axios.put(`${API_URL}/${id}`, {
         is_completed: !currentStatus
       });
-
       setTodos(todos.map(todo =>
         todo.id === id ? { ...todo, is_completed: response.data.is_completed } : todo
       ));
@@ -56,74 +58,130 @@ function App() {
     }
   };
 
-  const deleteTodo = async (id: number) => {
-    if (!confirm('Yakin mau hapus')) return;
+  const startEditing = (todo: Todo) => {
+    setEditingId(todo.id);
+    setEditTitle(todo.title);
+  };
 
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditTitle('');
+  };
+
+  const saveEdit = async (id: number) => {
+    if (!editTitle.trim()) return;
+
+    try{
+      const response = await axios.put(`${API_URL}/${id}`, { title: editTitle });
+      setTodos(todos.map(todo => todo.id === id ? { ...todo, title: response.data.title } : todo));
+      setEditingId(null);
+    } catch(error) {
+      console.error("Gagal simpan edit:", error);
+    }
+  };
+
+  const confirmDelete = (id: number) => {
+    setDeleteId(id);
+  };
+
+  const executeDelete = async () => {
+    if(deleteId === null) return;
     try {
-      await axios.delete(`${API_URL}/${id}`);
-      setTodos(todos.filter(todo => todo.id !== id));
+      await axios.delete(`${API_URL}/${deleteId}`);
+      setTodos(todos.filter(todo => todo.id !== deleteId));
+      setDeleteId(null);
     } catch (error) {
       console.error("Gagal menghapus:", error);
     }
   };
 
   return (
-    <div style={{ maxWidth: "500px", margin: "50px auto", fontFamily: "sans-serif" }}>
-      <h1>To-Do-List App</h1>
+     <div className="container">
+      <h1 className="title">✨ Daily Tasks</h1>
 
-      <form onSubmit={addTodo} style={{ marginBottom: "20px", display: "flex", gap: "10px" }}>
+      <form onSubmit={addTodo} className="input-group">
         <input
           type="text"
-          placeholder="Hari ini kegiatannya apa?"
+          className="input-field"
+          placeholder="Tulis rencana hari ini..."
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          style={{ flex: 1, padding: "8px" }}
         />
-        <button type="submit" disabled={!title} style={{ padding: "8px 16px" }}>
-          Tambah Kegiatan
+        <button type="submit" className="btn-add" disabled={!title}>
+          +
         </button>
       </form>
 
       {loading ? (
-        <p>Yahaha...</p>
+        <p style={{ textAlign: "center", color: "#a0aec0" }}>Memuat data...</p>
       ) : (
-        <ul style={{ listStyle: "none", padding: 0 }}>
+        <ul className="todo-list">
           {todos.map((todo) => (
-            <li key={todo.id} style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "10px",
-              borderBottom: "1px solid #ccc",
-              background: todo.is_completed ? "#f0f0f0" : "white"
-            }}>
-
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <li key={todo.id} className={`todo-item ${todo.is_completed ? 'completed' : ''}`}>
+              
+              <div className="todo-content">
                 <input
                   type="checkbox"
+                  className="checkbox"
                   checked={todo.is_completed}
                   onChange={() => toggleTodo(todo.id, todo.is_completed)}
                 />
-                <span style={{
-                  textDecoration: todo.is_completed ? "line-through" : "none",
-                  color: todo.is_completed ? "#888" : "#000"
-                }}>
-                  {todo.title}
-                </span>
+
+                {editingId === todo.id ? (
+                  <input 
+                    type="text" 
+                    className="edit-input"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    autoFocus
+                  />
+                ) : (
+                  <span className={`todo-text ${todo.is_completed ? 'completed-text' : ''}`}>
+                    {todo.title}
+                  </span>
+                )}
               </div>
 
-              <button
-                onClick={() => deleteTodo(todo.id)}
-                style={{ background: "red", color: "white", border: "none", padding: "5px 10px", cursor: "pointer", borderRadius: "4px" }}>
-                Hapus
-              </button>
+              <div className="action-buttons">
+                {editingId === todo.id ? (
+                  <>
+                    <button onClick={() => saveEdit(todo.id)} className="btn-icon btn-save">✓</button>
+                    <button onClick={cancelEditing} className="btn-icon btn-edit">✕</button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => startEditing(todo)} className="btn-icon btn-edit">✎</button>
+                    <button onClick={() => confirmDelete(todo.id)} className="btn-icon btn-delete">🗑</button>
+                  </>
+                )}
+              </div>
+
             </li>
           ))}
+          
+          {todos.length === 0 && (
+            <div style={{ textAlign: 'center', marginTop: '40px', opacity: 0.6 }}>
+              <p>Belum ada tugas. Santai dulu! ☕</p>
+            </div>
+          )}
         </ul>
-      )
-      }
+      )}
+
+      {deleteId !== null && (
+        <div className="modal-overlay" onClick={() => setDeleteId(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">Hapus Tugas?</h2>
+            <p className="modal-desc">Yakin nih mau menghapus tugas ini? Data yang dihapus tidak bisa kembali lho.</p>
+            <div className="modal-actions">
+              <button className="btn-modal-cancel" onClick={() => setDeleteId(null)}>Batal</button>
+              <button className="btn-modal-confirm" onClick={executeDelete}>Ya, Hapus!</button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
