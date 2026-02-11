@@ -97,7 +97,7 @@ function App() {
 
   return (
      <div className="container">
-      <h1 className="title">✨ Daily Tasks</h1>
+      <h1 className="title">Daily Tasks</h1>
 
       <form onSubmit={addTodo} className="input-group">
         <input
@@ -161,7 +161,7 @@ function App() {
           
           {todos.length === 0 && (
             <div style={{ textAlign: 'center', marginTop: '40px', opacity: 0.6 }}>
-              <p>Belum ada tugas. Santai dulu! ☕</p>
+              <p>Belum ada tugas. Santai dulu!</p>
             </div>
           )}
         </ul>
